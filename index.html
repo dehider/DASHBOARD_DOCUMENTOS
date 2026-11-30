@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="styles.css">
 <script type="module" src="app.js"></script>
 </head>
-<body>
-<div class="app">
+<body><section id="loginScreen" style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#101c35"><form id="loginForm" style="width:100%;max-width:440px;background:white;padding:32px;border-radius:18px;color:#101c35"><h1>DocuPanel</h1><p>Acceso de docentes y funcionarios</p><label class="field">Nombre completo<input id="loginName" required maxlength="150" autocomplete="username"></label><label class="field">Contraseña<input id="loginPassword" type="password" required maxlength="150" autocomplete="off"></label><p>Escribe tu nombre completo en ambos campos.</p><button class="primary" type="submit">Ingresar</button><p id="loginError" role="alert"></p></form></section>
+<div class="app" id="dashboard" style="display:none">
 <aside class="sidebar">
   <a class="brand" href="#" aria-label="DocuPanel inicio"><span class="brand-icon">▤</span><span><strong>DocuPanel</strong><small>GESTIÓN DOCUMENTAL</small></span></a>
   <div class="sidebar-section">ESPACIO DE TRABAJO</div>
@@ -24,7 +24,7 @@
   <div class="side-bottom"><div class="storage-label"><span>Almacenamiento local</span><span id="storageCount">0 archivos</span></div><div class="storage-track"><span id="storageBar"></span></div><p>Los archivos se guardan en este navegador. No se sincronizan entre dispositivos.</p></div>
 </aside>
 <main class="main">
-  <header class="topbar"><div class="breadcrumb">Espacio de trabajo <span>›</span> <strong id="breadcrumbCurrent">Documentos</strong></div><div class="top-actions"><span class="local-pill">● Datos locales</span><span class="avatar" aria-label="Usuario">D</span></div></header>
+  <header class="topbar"><div class="breadcrumb">Espacio de trabajo <span>›</span> <strong id="breadcrumbCurrent">Documentos</strong></div><div class="top-actions"><span class="local-pill">● Datos locales</span><span id="currentUser"></span><button class="secondary" id="logout" type="button">Cerrar sesión</button></div></header>
   <section class="content">
     <div class="heading"><div><p class="eyebrow">PANEL DE CONTROL</p><h1 id="viewTitle">Mis documentos</h1><p class="subheading" id="viewSubtitle">Organiza y encuentra tus archivos en un solo lugar.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" id="exportZip">↓ Descargar consolidado ZIP</button><button class="primary" id="uploadTop">＋ Subir documento</button></div></div>
     <section class="metrics" aria-label="Estadísticas"><article class="metric"><span class="metric-icon blue">▤</span><div><small>Total de documentos</small><strong id="metricTotal">0</strong><span>Archivos activos</span></div></article><article class="metric"><span class="metric-icon orange">◷</span><div><small>Subidos esta semana</small><strong id="metricWeek">0</strong><span>Últimos 7 días</span></div></article><article class="metric"><span class="metric-icon purple">▣</span><div><small>Categorías en uso</small><strong id="metricCategories">0</strong><span>Organización activa</span></div></article><article class="metric"><span class="metric-icon mint">☆</span><div><small>Favoritos</small><strong id="metricFavorites">0</strong><span>Acceso rápido</span></div></article></section>

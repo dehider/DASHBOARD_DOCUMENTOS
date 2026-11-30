@@ -7,6 +7,7 @@ const defaultCategories = ['General','Administrativo','Académico','Financiero',
 const units={'Académico':['ECACEN','ECAPMA','ECISA','ECBTI','ECSAH','ECJP','ECEDU'],'Administrativo':['RYC','GTHUM','GPIT','DIRECCIÓN']};
 const $ = selector => document.querySelector(selector);
 let db;
+let currentUser='';let initialized=false;
 let documents = [];
 let categories = [...defaultCategories];
 let view = 'all';
@@ -97,7 +98,7 @@ function render(){
 function renderRow(doc){
   const row=el('tr');const name=el('td');const wrap=el('div','file-name');const type=fileType(doc);
   wrap.append(el('span','file-icon '+type,icons[type]));
-  const details=el('div');details.append(el('strong','',doc.name));if(doc.description)details.append(el('small','',doc.description));wrap.append(details);name.append(wrap);row.append(name);
+  const details=el('div');details.append(el('strong','',doc.name));if(doc.description)details.append(el('small','',doc.description));if(doc.uploadedBy)details.append(el('small','','Subido por: '+doc.uploadedBy));wrap.append(details);name.append(wrap);row.append(name);
   const category=el('td');category.append(el('span','tag',doc.category));if(doc.unit||units[doc.category]){const sub=el('div','',doc.unit||'Sin clasificar');sub.style.marginTop='8px';category.append(sub);}row.append(category);
   row.append(el('td','',dateLabel(doc.createdAt)));row.append(el('td','',formatSize(doc.size)));
   const favorite=el('td');
@@ -149,7 +150,7 @@ async function saveUpload(){
   let saved=0;
   try{
     for(const file of valid){
-      const item={id:crypto.randomUUID(),name:file.name,mime:file.type||'application/octet-stream',size:file.size,file,category:$('#uploadCategory').value,unit:$('#uploadUnit').value,description:$('#uploadDescription').value.trim(),createdAt:Date.now(),favorite:false,deletedAt:null};
+      const item={id:crypto.randomUUID(),name:file.name,mime:file.type||'application/octet-stream',size:file.size,file,category:$('#uploadCategory').value,unit:$('#uploadUnit').value,description:$('#uploadDescription').value.trim(),createdAt:Date.now(),uploadedBy:currentUser,favorite:false,deletedAt:null};
       try{await put('documents',item);saved++;}catch(error){$('#uploadStatus').textContent='No se pudo guardar todo. Revisa el espacio disponible en este navegador.';break;}
     }
     if(saved){$('#uploadDialog').close();await refresh();toast(saved+' documento(s) guardado(s)'+(invalid.length?'; '+invalid.length+' exceden 25 MB':''));}
@@ -216,4 +217,8 @@ async function init(){
     $('#dropZone').style.pointerEvents='none';$('#uploadTop').disabled=true;toast('El almacenamiento local no está disponible');
   }
 }
-init();
+function normalizeName(s){return s.trim().replace(/\s+/g,' ').normalize('NFC');}
+async function enter(name){currentUser=name;sessionStorage.setItem('docupanel_user',name);$('#currentUser').textContent=name;$('#loginScreen').style.display='none';$('#dashboard').style.display='';if(!initialized){initialized=true;await init();}else await refresh();}
+$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();const name=normalizeName($('#loginName').value),pass=normalizeName($('#loginPassword').value);if(!name||name!==pass){$('#loginError').textContent='Los dos campos deben contener el mismo nombre.';return;}$('#loginPassword').value='';$('#loginError').textContent='';await enter(name);});
+$('#logout').addEventListener('click',()=>{sessionStorage.removeItem('docupanel_user');location.reload();});
+const savedUser=sessionStorage.getItem('docupanel_user');if(savedUser)enter(savedUser);
