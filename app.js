@@ -1,3 +1,4 @@
+import {exportZip} from './export-zip.js';
 // Local-first dashboard: persistent data lives in this browser's IndexedDB.
 const DB_NAME = 'docupanel_documents_v1';
 const DB_VERSION = 1;
@@ -147,6 +148,7 @@ async function saveUpload(){
   }finally{saveButton.disabled=false;selectedFiles=[];$('#filePicker').value='';}
 }
 function setupEvents(){
+  $('#exportZip').addEventListener('click',async()=>{const b=$('#exportZip');b.disabled=true;const old=b.textContent;b.textContent='Generando ZIP…';try{await exportZip(await getAllDocuments());toast('Consolidado generado');}catch(e){toast(e.message);}finally{b.disabled=false;b.textContent=old;}});
   const picker=$('#filePicker');const openPicker=()=>picker.click();
   $('#uploadTop').addEventListener('click',openPicker);$('#uploadEmpty').addEventListener('click',openPicker);
   picker.addEventListener('change',()=>prepareUpload(picker.files));

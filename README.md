@@ -28,3 +28,6 @@ Conectar el frontend a un backend con **autenticación y permisos** y a almacena
 - `index.html`: estructura y accesibilidad.
 - `styles.css`: apariencia responsive.
 - `app.js`: funciones y persistencia local (IndexedDB).
+
+## Consolidado ZIP
+El botón Descargar consolidado ZIP exporta todos los documentos activos del navegador, sin importar filtros. Incluye originales por categoría e inventario CSV UTF-8 compatible con Excel. Excluye papelera. Límite 500 MB por exportación. No requiere internet ni bibliotecas externas. La migración a PHP/MariaDB sigue pendiente.
