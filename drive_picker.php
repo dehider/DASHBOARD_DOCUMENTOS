@@ -17,6 +17,8 @@ try {
  $new=$client->fetchAccessTokenWithRefreshToken($token['refresh_token']);
  if(isset($new['error'])) throw new RuntimeException();
  $client->setAccessToken($new);
+ $new['refresh_token']=$token['refresh_token'];
+ if(file_put_contents($dir.'drive_token.json',json_encode($new,JSON_THROW_ON_ERROR),LOCK_EX)===false) throw new RuntimeException();
  }
  $access=$client->getAccessToken()['access_token'];
  $project=explode('-', $config['web']['client_id'])[0];
@@ -35,10 +37,14 @@ const view=new google.picker.DocsView(google.picker.ViewId.FOLDERS).setIncludeFo
 const shared=new google.picker.DocsView(google.picker.ViewId.FOLDERS).setEnableDrives(true).setIncludeFolders(true).setSelectFolderEnabled(true);
 new google.picker.PickerBuilder().addView(view).addView(shared).setOAuthToken(cfg.token).setDeveloperKey(cfg.key).setAppId(cfg.project).setOrigin(location.origin).setCallback(data=>{
 if(data.action===google.picker.Action.PICKED){
-const id=data.docs[0].id;
-if(id!=='1ICG8rtGG3y2TQNTIFPjpZljIvybS7cM_'){status.textContent='La carpeta seleccionada no coincide con el destino configurado. Selecciona la carpeta correcta.';return;}
-status.textContent='Carpeta seleccionada. Ejecuta la verificación de acceso.';
+const doc=data[google.picker.Response.DOCUMENTS]?.[0];
+if(!doc){status.textContent='Google no devolvió una carpeta.';return;}
+const id=doc[google.picker.Document.ID];
+const name=doc[google.picker.Document.NAME];
+if(id!=='1ICG8rtGG3y2TQNTIFPjpZljIvybS7cM_'){status.textContent='Carpeta seleccionada: '+name+' | ID: '+id+' | No coincide con el destino configurado.';return;}
+status.textContent='Carpeta seleccionada: '+name+' | ID: '+id+' | Comprobando acceso...';
+fetch('drive_check.php',{cache:'no-store'}).then(async r=>{status.textContent='Carpeta: '+name+' | ID: '+id+' | HTTP '+r.status+' | '+await r.text();}).catch(()=>{status.textContent='No se pudo ejecutar la comprobación local.';});
 const a=document.createElement('a');a.href='drive_check.php';a.textContent=' Verificar acceso';status.append(a);
-}}).build().setVisible(true);
+}else if(data.action===google.picker.Action.CANCEL){status.textContent='Selección cancelada.';} }).build().setVisible(true);
 };
 </script><script async defer src="https://apis.google.com/js/api.js" onload="ready()"></script></body></html>
