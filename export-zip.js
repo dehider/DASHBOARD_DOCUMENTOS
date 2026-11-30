@@ -9,7 +9,7 @@ export async function exportZip(docs){
  const active=docs.filter(d=>!d.deletedAt);
  if(!active.length)throw Error('No hay documentos activos para exportar.');
  if(active.length>=65535||active.reduce((n,d)=>n+d.size,0)>500*1024*1024)throw Error('El consolidado supera el límite de 500 MB de esta versión.');
- const rows=[['ID','Nombre','Categoría','Descripción','Formato','Tamaño (bytes)','Fecha de carga','Ruta en ZIP']];
+ const rows=[['ID','Nombre','Categoría','Escuela / Área','Descripción','Formato','Tamaño (bytes)','Fecha de carga','Ruta en ZIP']];
  const parts=[],central=[];let offset=0,centralSize=0;
  async function add(path,blob){
   const name=enc.encode(path),bytes=new Uint8Array(await blob.arrayBuffer()),sum=crc(bytes),size=bytes.length;
@@ -19,8 +19,8 @@ export async function exportZip(docs){
  }
  for(const d of active){
   if(!(d.file instanceof Blob))throw Error('No se encuentra el archivo original: '+d.name);
-  const path='Documentos/'+safe(d.category)+'/'+safe(d.id)+'_'+safe(d.name);
-  await add(path,d.file);rows.push([d.id,d.name,d.category,d.description,d.mime,d.size,new Date(d.createdAt).toISOString(),path]);
+  const path='Documentos/'+safe(d.category)+'/'+(d.unit?safe(d.unit)+'/':(['Académico','Administrativo'].includes(d.category)?'Sin clasificar/':''))+safe(d.id)+'_'+safe(d.name);
+  await add(path,d.file);rows.push([d.id,d.name,d.category,d.unit||'',d.description,d.mime,d.size,new Date(d.createdAt).toISOString(),path]);
  }
  await add('Consolidado.csv',new Blob(['\ufeff'+rows.map(r=>r.map(csv).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
  const end=header(22);end.d(0,0x06054b50);end.w(8,active.length+1);end.w(10,active.length+1);end.d(12,centralSize);end.d(16,offset);

@@ -4,6 +4,7 @@ const DB_NAME = 'docupanel_documents_v1';
 const DB_VERSION = 1;
 const MAX_BYTES = 25 * 1024 * 1024;
 const defaultCategories = ['General','Administrativo','Académico','Financiero','Contratos','Otros'];
+const units={'Académico':['ECACEN','ECAPMA','ECISA','ECBTI','ECSAH','ECJP','ECEDU'],'Administrativo':['RYC','GTHUM','GPIT','DIRECCIÓN']};
 const $ = selector => document.querySelector(selector);
 let db;
 let documents = [];
@@ -12,6 +13,7 @@ let view = 'all';
 let activeCategory = null;
 let selectedFiles = [];
 let toastTimer;
+let zipDocs=[];let zipGroups=[];
 
 function openDB(){
   return new Promise((resolve,reject)=>{
@@ -63,6 +65,7 @@ function renderNavigation(){
   const uploadCategory=$('#uploadCategory');const previous=uploadCategory.value;uploadCategory.replaceChildren();
   categories.forEach(c=>{const option=document.createElement('option');option.value=c;option.textContent=c;uploadCategory.append(option);});
   if(categories.includes(previous))uploadCategory.value=previous;
+  syncUnit();
 }
 function render(){
   const active=documents.filter(d=>!d.deletedAt),now=Date.now();
@@ -82,7 +85,7 @@ function render(){
   if(view==='recent')items=items.filter(d=>Date.now()-d.createdAt<=7*86400000);
   if(view==='category')items=items.filter(d=>d.category===activeCategory);
   const search=$('#searchInput').value.trim().toLocaleLowerCase('es');
-  if(search)items=items.filter(d=>(d.name+' '+d.description+' '+d.category).toLocaleLowerCase('es').includes(search));
+  if(search)items=items.filter(d=>(d.name+' '+d.description+' '+d.category+' '+(d.unit||'')).toLocaleLowerCase('es').includes(search));
   const type=$('#typeFilter').value;if(type!=='all')items=items.filter(d=>fileType(d)===type);
   const sort=$('#sortSelect').value;
   items.sort(sort==='name'?(a,b)=>a.name.localeCompare(b.name,'es'):sort==='size'?(a,b)=>b.size-a.size:(a,b)=>b.createdAt-a.createdAt);
@@ -95,7 +98,7 @@ function renderRow(doc){
   const row=el('tr');const name=el('td');const wrap=el('div','file-name');const type=fileType(doc);
   wrap.append(el('span','file-icon '+type,icons[type]));
   const details=el('div');details.append(el('strong','',doc.name));if(doc.description)details.append(el('small','',doc.description));wrap.append(details);name.append(wrap);row.append(name);
-  const category=el('td');category.append(el('span','tag',doc.category));row.append(category);
+  const category=el('td');category.append(el('span','tag',doc.category));if(doc.unit||units[doc.category]){const sub=el('div','',doc.unit||'Sin clasificar');sub.style.marginTop='8px';category.append(sub);}row.append(category);
   row.append(el('td','',dateLabel(doc.createdAt)));row.append(el('td','',formatSize(doc.size)));
   const favorite=el('td');
   if(!doc.deletedAt)favorite.append(button(doc.favorite?'★':'☆',doc.favorite?'Quitar de favoritos':'Añadir a favoritos',async()=>{doc.favorite=!doc.favorite;await put('documents',doc);await refresh();},'favorite'+(doc.favorite?' is-favorite':'')));
@@ -120,9 +123,11 @@ async function editDoc(doc){
   const category=prompt('Categoría:\n'+categories.join(' | '),doc.category);
   if(category===null)return;
   if(!categories.includes(category.trim())){toast('Selecciona una categoría existente');return;}
+  const options=units[category.trim()]||[];let unit='';
+  if(options.length){const value=prompt('Escuela / Área: '+options.join(' | '),category.trim()===doc.category?(doc.unit||''):'');if(value===null)return;unit=options.find(x=>x.toLocaleUpperCase('es')===value.trim().toLocaleUpperCase('es'));if(!unit){toast('Selecciona una escuela o área válida');return;}}
   const description=prompt('Descripción (opcional):',doc.description||'');
   if(description===null)return;
-  doc.category=category.trim();doc.description=description.trim().slice(0,180);
+  doc.category=category.trim();doc.unit=unit;doc.description=description.trim().slice(0,180);
   await put('documents',doc);await refresh();toast('Documento actualizado');
 }
 function prepareUpload(files){
@@ -131,9 +136,12 @@ function prepareUpload(files){
   $('#selectedFiles').replaceChildren();
   for(const file of selectedFiles)$('#selectedFiles').append(el('div','',file.name+' · '+formatSize(file.size)));
   $('#uploadDescription').value='';$('#uploadStatus').textContent='';
+  if(activeCategory&&categories.includes(activeCategory))$('#uploadCategory').value=activeCategory;
+  syncUnit(true);$('#filePicker').value='';
   $('#uploadDialog').showModal();
 }
 async function saveUpload(){
+  if(units[$('#uploadCategory').value]&&!$('#uploadUnit').value){$('#uploadStatus').textContent='Selecciona una escuela o área.';return;}
   const valid=selectedFiles.filter(f=>f.size<=MAX_BYTES);
   const invalid=selectedFiles.filter(f=>f.size>MAX_BYTES);
   if(!valid.length){$('#uploadStatus').textContent='Todos los archivos superan el límite de 25 MB.';return;}
@@ -141,14 +149,43 @@ async function saveUpload(){
   let saved=0;
   try{
     for(const file of valid){
-      const item={id:crypto.randomUUID(),name:file.name,mime:file.type||'application/octet-stream',size:file.size,file,category:$('#uploadCategory').value,description:$('#uploadDescription').value.trim(),createdAt:Date.now(),favorite:false,deletedAt:null};
+      const item={id:crypto.randomUUID(),name:file.name,mime:file.type||'application/octet-stream',size:file.size,file,category:$('#uploadCategory').value,unit:$('#uploadUnit').value,description:$('#uploadDescription').value.trim(),createdAt:Date.now(),favorite:false,deletedAt:null};
       try{await put('documents',item);saved++;}catch(error){$('#uploadStatus').textContent='No se pudo guardar todo. Revisa el espacio disponible en este navegador.';break;}
     }
     if(saved){$('#uploadDialog').close();await refresh();toast(saved+' documento(s) guardado(s)'+(invalid.length?'; '+invalid.length+' exceden 25 MB':''));}
   }finally{saveButton.disabled=false;selectedFiles=[];$('#filePicker').value='';}
 }
+function syncUnit(reset=false){
+ const category=$('#uploadCategory').value, options=units[category]||[],select=$('#uploadUnit'),previous=reset?'':select.value;
+ $('#unitField').hidden=!options.length;$('#unitField').style.display=options.length?'block':'none';$('#unitLabel').textContent=category==='Académico'?'Escuela':'Área administrativa';
+ select.replaceChildren(new Option('Seleccionar…',''));options.forEach(x=>select.append(new Option(x,x)));select.value=options.includes(previous)?previous:'';
+}
+function selectedZipDocs(){return zipGroups.flatMap(g=>g.children.filter(c=>c.box.checked).flatMap(c=>c.docs));}
+function updateZip(){
+ for(const g of zipGroups){g.box.checked=g.children.every(c=>c.box.checked);g.box.indeterminate=!g.box.checked&&g.children.some(c=>c.box.checked);}
+ const selected=selectedZipDocs();$('#zipSummary').textContent=selected.length+' documento(s) · '+formatSize(selected.reduce((n,d)=>n+d.size,0));$('#confirmZip').disabled=!selected.length;
+}
+function setZipAll(value){zipGroups.forEach(g=>g.children.forEach(c=>c.box.checked=value));updateZip();}
+function checkLine(label,count,container,indent=false){const line=el('label');line.style.cssText='display:flex;align-items:center;gap:8px;padding:8px 0;'+(indent?'padding-left:24px;':'font-weight:700;');const box=document.createElement('input');box.type='checkbox';line.append(box,document.createTextNode(label+' ('+count+')'));container.append(line);return box;}
+async function openZip(){
+ try{zipDocs=(await getAllDocuments()).filter(d=>!d.deletedAt);zipGroups=[];const root=$('#zipOptions');root.replaceChildren();
+ for(const category of new Set([...categories,...zipDocs.map(d=>d.category)])){
+  const docs=zipDocs.filter(d=>d.category===category);if(!docs.length)continue;
+  const section=el('section');section.style.cssText='border-bottom:1px solid #e4e9f1;padding:4px 0';root.append(section);
+  const box=checkLine(category,docs.length,section),children=[];
+  if(units[category]){for(const unit of [...units[category],'Sin clasificar']){const matching=docs.filter(d=>(units[category].includes(d.unit)?d.unit:'Sin clasificar')===unit);if(!matching.length)continue;const child=checkLine(unit,matching.length,section,true);children.push({box:child,docs:matching});child.addEventListener('change',updateZip);}}
+  else{children.push({box,docs});}
+  zipGroups.push({box,children});box.addEventListener('change',()=>{children.forEach(c=>c.box.checked=box.checked);updateZip();});
+ }
+ setZipAll(true);$('#exportDialog').showModal();
+ }catch(e){toast(e.message);}
+}
 function setupEvents(){
-  $('#exportZip').addEventListener('click',async()=>{const b=$('#exportZip');b.disabled=true;const old=b.textContent;b.textContent='Generando ZIP…';try{await exportZip(await getAllDocuments());toast('Consolidado generado');}catch(e){toast(e.message);}finally{b.disabled=false;b.textContent=old;}});
+  $('#uploadCategory').addEventListener('change',()=>syncUnit(true));
+  $('#exportZip').addEventListener('click',openZip);
+  $('#selectAllZip').addEventListener('click',()=>setZipAll(true));
+  $('#clearZip').addEventListener('click',()=>setZipAll(false));
+  $('#confirmZip').addEventListener('click',async()=>{const b=$('#confirmZip');const selected=selectedZipDocs();b.disabled=true;b.textContent='Generando ZIP…';try{await exportZip(selected);$('#exportDialog').close();toast('Consolidado generado');}catch(e){$('#zipSummary').textContent=e.message;}finally{b.textContent='Descargar ZIP';b.disabled=!selectedZipDocs().length;}});
   const picker=$('#filePicker');const openPicker=()=>picker.click();
   $('#uploadTop').addEventListener('click',openPicker);$('#uploadEmpty').addEventListener('click',openPicker);
   picker.addEventListener('change',()=>prepareUpload(picker.files));
