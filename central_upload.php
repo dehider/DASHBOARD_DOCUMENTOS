@@ -9,7 +9,11 @@ try {
  $db=docupanel_db();
  if ($_SERVER['REQUEST_METHOD']==='GET') {
   $_SESSION['upload_csrf'] ??= bin2hex(random_bytes(32));
-  echo json_encode(['csrf'=>$_SESSION['upload_csrf'],'categories'=>$db->query('SELECT id,name FROM categories ORDER BY name')->fetchAll(),'units'=>$db->query('SELECT id,category_id,name FROM units ORDER BY name')->fetchAll()]);exit;
+  if (isset($_GET['list'])) {
+ $rows=$db->query("SELECT d.id,d.name,d.mime,d.size,d.description,d.uploaded_by AS uploadedBy,d.favorite,c.name AS category,COALESCE(u.name,'') AS unit,UNIX_TIMESTAMP(d.created_at)*1000 AS createdAt,UNIX_TIMESTAMP(d.deleted_at)*1000 AS deletedAt FROM documents d JOIN categories c ON c.id=d.category_id LEFT JOIN units u ON u.id=d.unit_id")->fetchAll();
+ echo json_encode($rows);exit;
+ }
+ echo json_encode(['csrf'=>$_SESSION['upload_csrf'],'categories'=>$db->query('SELECT id,name FROM categories ORDER BY name')->fetchAll(),'units'=>$db->query('SELECT id,category_id,name FROM units ORDER BY name')->fetchAll()]);exit;
  }
  if ($_SERVER['REQUEST_METHOD']!=='POST'||!isset($_SESSION['upload_csrf'])||!hash_equals($_SESSION['upload_csrf'],(string)($_POST['csrf']??''))) {http_response_code(403);exit(json_encode(['error'=>'Solicitud inválida']));}
  $f=$_FILES['file']??null;

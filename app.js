@@ -6,7 +6,7 @@ const MAX_BYTES = 25 * 1024 * 1024;
 const defaultCategories = ['General','Administrativo','Académico','Financiero','Contratos','Otros'];
 const units={'Académico':['ECACEN','ECAPMA','ECISA','ECBTI','ECSAH','ECJP','ECEDU'],'Administrativo':['RYC','GTHUM','GPIT','DIRECCIÓN']};
 const $ = selector => document.querySelector(selector);
-let db;
+let db; let centralConfig;
 let currentUser='';let initialized=false;
 let documents = [];
 let categories = [...defaultCategories];
@@ -30,7 +30,7 @@ function openDB(){
 }
 function requestToPromise(request){return new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});}
 function store(name,mode='readonly'){return db.transaction(name,mode).objectStore(name);}
-function getAllDocuments(){return requestToPromise(store('documents').getAll());}
+async function getAllDocuments(){const r=await fetch('central_upload.php?list=1',{cache:'no-store'});if(!r.ok)throw Error('Servidor no disponible');return (await r.json()).map(d=>({...d,size:Number(d.size),createdAt:Number(d.createdAt),deletedAt:d.deletedAt?Number(d.deletedAt):null,favorite:Boolean(Number(d.favorite))}));}
 function getSettings(){return requestToPromise(store('settings').get('categories'));}
 function put(name,data){return requestToPromise(store(name,'readwrite').put(data));}
 function remove(name,key){return requestToPromise(store(name,'readwrite').delete(key));}
@@ -102,7 +102,7 @@ function renderRow(doc){
   const category=el('td');category.append(el('span','tag',doc.category));if(doc.unit||units[doc.category]){const sub=el('div','',doc.unit||'Sin clasificar');sub.style.marginTop='8px';category.append(sub);}row.append(category);
   row.append(el('td','',dateLabel(doc.createdAt)));row.append(el('td','',formatSize(doc.size)));
   const favorite=el('td');
-  if(!doc.deletedAt)favorite.append(button(doc.favorite?'★':'☆',doc.favorite?'Quitar de favoritos':'Añadir a favoritos',async()=>{doc.favorite=!doc.favorite;await put('documents',doc);await refresh();},'favorite'+(doc.favorite?' is-favorite':'')));
+  if(false)favorite.append(button(doc.favorite?'★':'☆',doc.favorite?'Quitar de favoritos':'Añadir a favoritos',async()=>{doc.favorite=!doc.favorite;await put('documents',doc);await refresh();},'favorite'+(doc.favorite?' is-favorite':'')));
   row.append(favorite);
   const actions=el('td');const group=el('div','actions');
   if(doc.deletedAt){
@@ -113,7 +113,7 @@ function renderRow(doc){
     group.append(button('✎','Editar categoría y descripción',()=>editDoc(doc)));
     group.append(button('♻','Mover a papelera',async()=>{if(!confirm('¿Mover este documento a la papelera?'))return;doc.deletedAt=Date.now();await put('documents',doc);await refresh();toast('Documento movido a la papelera');}));
   }
-  actions.append(group);row.append(actions);return row;
+  group.replaceChildren();actions.append(group);row.append(actions);return row;
 }
 function download(doc){
   const url=URL.createObjectURL(doc.file);
@@ -150,15 +150,15 @@ async function saveUpload(){
   let saved=0;
   try{
     for(const file of valid){
-      const item={id:crypto.randomUUID(),name:file.name,mime:file.type||'application/octet-stream',size:file.size,file,category:$('#uploadCategory').value,unit:$('#uploadUnit').value,description:$('#uploadDescription').value.trim(),createdAt:Date.now(),uploadedBy:currentUser,favorite:false,deletedAt:null};
-      try{await put('documents',item);saved++;}catch(error){$('#uploadStatus').textContent='No se pudo guardar todo. Revisa el espacio disponible en este navegador.';break;}
+      const item={id:'',name:file.name,mime:file.type||'application/octet-stream',size:file.size,file,category:$('#uploadCategory').value,unit:$('#uploadUnit').value,description:$('#uploadDescription').value.trim(),createdAt:Date.now(),uploadedBy:currentUser,favorite:false,deletedAt:null};
+      try{const data=new FormData();data.append('file',file);data.append('user',currentUser);data.append('csrf',centralConfig.csrf);const c=centralConfig.categories.find(c=>c.name===item.category);data.append('category',c.id);const u=centralConfig.units.find(u=>String(u.category_id)===String(c.id)&&u.name===item.unit);if(u)data.append('unit',u.id);data.append('description',item.description);const response=await fetch('central_upload.php',{method:'POST',body:data});const result=await response.json();if(!response.ok||!result.ok)throw Error(result.error);saved++;}catch(error){$('#uploadStatus').textContent='No se pudo guardar todo. Revisa la conexión con el servidor.';break;}
     }
     if(saved){$('#uploadDialog').close();await refresh();toast(saved+' documento(s) guardado(s)'+(invalid.length?'; '+invalid.length+' exceden 25 MB':''));}
   }finally{saveButton.disabled=false;selectedFiles=[];$('#filePicker').value='';}
 }
 function syncUnit(reset=false){
  const category=$('#uploadCategory').value, options=units[category]||[],select=$('#uploadUnit'),previous=reset?'':select.value;
- $('#unitField').hidden=!options.length;$('#unitField').style.display=options.length?'block':'none';$('#unitLabel').textContent=category==='Académico'?'Escuela':'Área administrativa';
+ $('#unitField').hidden=!options.length;$('#unitField').style.display=options.length?'block':'none';$('#unitLabel').textContent=category==='Académico'?'Escuela':category==='Internacionalización'?'Tipo de actividad':'Área administrativa';
  select.replaceChildren(new Option('Seleccionar…',''));options.forEach(x=>select.append(new Option(x,x)));select.value=options.includes(previous)?previous:'';
 }
 function selectedZipDocs(){return zipGroups.flatMap(g=>g.children.filter(c=>c.box.checked).flatMap(c=>c.docs));}
@@ -208,10 +208,7 @@ function setupEvents(){
 }
 async function init(){
   try{
-    if(!window.indexedDB)throw Error('IndexedDB no disponible');
-    db=await openDB();
-    const settings=await getSettings();if(settings?.value?.length)categories=settings.value;
-    setupEvents();await refresh();
+    const response=await fetch('central_upload.php');if(!response.ok)throw Error('Servidor no disponible');centralConfig=await response.json();categories=centralConfig.categories.map(c=>c.name);for(const c of centralConfig.categories){const a=centralConfig.units.filter(u=>String(u.category_id)===String(c.id)).map(u=>u.name);if(a.length)units[c.name]=a;}setupEvents();await refresh();$('#newCategory').disabled=true;$('#exportZip').disabled=true;
   }catch(error){
     console.error(error);$('#viewSubtitle').textContent='No se puede acceder al almacenamiento del navegador. Usa HTTPS o localhost y permite el almacenamiento local.';
     $('#dropZone').style.pointerEvents='none';$('#uploadTop').disabled=true;toast('El almacenamiento local no está disponible');
