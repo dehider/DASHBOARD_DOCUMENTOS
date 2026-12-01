@@ -76,7 +76,7 @@ function render(){
   $('#metricFavorites').textContent=active.filter(d=>d.favorite).length;
   $('#storageCount').textContent=documents.length+' archivos';
   const bytes=documents.reduce((sum,d)=>sum+d.size,0);
-  $('#storageBar').style.width=Math.min(100,bytes/(250*1048576)*100)+'%';
+  $('#storageBar').parentElement.hidden=true;
   const titles={all:'Mis documentos',recent:'Documentos recientes',favorites:'Mis favoritos',trash:'Papelera',category:activeCategory};
   const titles2={all:'Documentos',recent:'Recientes',favorites:'Favoritos',trash:'Papelera',category:activeCategory};
   $('#viewTitle').textContent=titles[view]||'Mis documentos';$('#breadcrumbCurrent').textContent=titles2[view]||'Documentos';
@@ -113,12 +113,13 @@ function renderRow(doc){
     group.append(button('✎','Editar categoría y descripción',()=>editDoc(doc)));
     group.append(button('♻','Mover a papelera',async()=>{if(!confirm('¿Mover este documento a la papelera?'))return;doc.deletedAt=Date.now();await put('documents',doc);await refresh();toast('Documento movido a la papelera');}));
   }
-  group.replaceChildren();actions.append(group);row.append(actions);return row;
+  group.replaceChildren();if(!doc.deletedAt)group.append(button('↓','Descargar archivo',()=>download(doc)));actions.append(group);row.append(actions);return row;
 }
-function download(doc){
-  const url=URL.createObjectURL(doc.file);
+async function fetchOriginal(doc){const r=await fetch('central_download.php?id='+encodeURIComponent(doc.id),{headers:{'X-CSRF-Token':centralConfig.csrf},cache:'no-store'});if(!r.ok)throw Error('No se pudo descargar: '+doc.name);const blob=await r.blob();if(blob.size!==doc.size)throw Error('Tamaño incorrecto: '+doc.name);return blob;}
+async function download(doc){
+ try{const url=URL.createObjectURL(await fetchOriginal(doc));
   const link=document.createElement('a');link.href=url;link.download=doc.name;document.body.append(link);link.click();link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(e){toast(e.message);}
 }
 async function editDoc(doc){
   const category=prompt('Categoría:\n'+categories.join(' | '),doc.category);
@@ -186,7 +187,7 @@ function setupEvents(){
   $('#exportZip').addEventListener('click',openZip);
   $('#selectAllZip').addEventListener('click',()=>setZipAll(true));
   $('#clearZip').addEventListener('click',()=>setZipAll(false));
-  $('#confirmZip').addEventListener('click',async()=>{const b=$('#confirmZip');const selected=selectedZipDocs();b.disabled=true;b.textContent='Generando ZIP…';try{await exportZip(selected);$('#exportDialog').close();toast('Consolidado generado');}catch(e){$('#zipSummary').textContent=e.message;}finally{b.textContent='Descargar ZIP';b.disabled=!selectedZipDocs().length;}});
+  $('#confirmZip').addEventListener('click',async()=>{const b=$('#confirmZip');const selected=selectedZipDocs();b.disabled=true;b.textContent='Generando ZIP…';try{await exportZip(selected,fetchOriginal);$('#exportDialog').close();toast('Consolidado generado');}catch(e){$('#zipSummary').textContent=e.message;}finally{b.textContent='Descargar ZIP';b.disabled=!selectedZipDocs().length;}});
   const picker=$('#filePicker');const openPicker=()=>picker.click();
   $('#uploadTop').addEventListener('click',openPicker);$('#uploadEmpty').addEventListener('click',openPicker);
   picker.addEventListener('change',()=>prepareUpload(picker.files));
@@ -208,10 +209,10 @@ function setupEvents(){
 }
 async function init(){
   try{
-    const response=await fetch('central_upload.php');if(!response.ok)throw Error('Servidor no disponible');centralConfig=await response.json();categories=centralConfig.categories.map(c=>c.name);for(const c of centralConfig.categories){const a=centralConfig.units.filter(u=>String(u.category_id)===String(c.id)).map(u=>u.name);if(a.length)units[c.name]=a;}setupEvents();await refresh();$('#newCategory').disabled=true;$('#exportZip').disabled=true;
+    const response=await fetch('central_upload.php');if(!response.ok)throw Error('Servidor no disponible');centralConfig=await response.json();categories=centralConfig.categories.map(c=>c.name);for(const c of centralConfig.categories){const a=centralConfig.units.filter(u=>String(u.category_id)===String(c.id)).map(u=>u.name);if(a.length)units[c.name]=a;}setupEvents();await refresh();$('#newCategory').disabled=true;$('#exportZip').disabled=false;
   }catch(error){
-    console.error(error);$('#viewSubtitle').textContent='No se puede acceder al almacenamiento del navegador. Usa HTTPS o localhost y permite el almacenamiento local.';
-    $('#dropZone').style.pointerEvents='none';$('#uploadTop').disabled=true;toast('El almacenamiento local no está disponible');
+    console.error(error);$('#viewSubtitle').textContent='No se puede acceder al servidor central. Verifica XAMPP.';
+    $('#dropZone').style.pointerEvents='none';$('#uploadTop').disabled=true;toast('El servidor central no está disponible');
   }
 }
 function normalizeName(s){return s.trim().replace(/\s+/g,' ').normalize('NFC');}

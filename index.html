@@ -21,10 +21,10 @@
   <div class="sidebar-section categories-heading">CATEGORÍAS</div>
   <nav id="categoryNav" aria-label="Categorías"></nav>
   <button id="newCategory" class="add-category">＋ Nueva categoría</button>
-  <div class="side-bottom"><div class="storage-label"><span>Almacenamiento local</span><span id="storageCount">0 archivos</span></div><div class="storage-track"><span id="storageBar"></span></div><p>Los archivos se guardan en este navegador. No se sincronizan entre dispositivos.</p></div>
+  <div class="side-bottom"><div class="storage-label"><span>Google Drive</span><span id="storageCount">0 archivos</span></div><div class="storage-track"><span id="storageBar"></span></div><p>Archivos en Drive y registros en MariaDB.</p></div>
 </aside>
 <main class="main">
-  <header class="topbar"><div class="breadcrumb">Espacio de trabajo <span>›</span> <strong id="breadcrumbCurrent">Documentos</strong></div><div class="top-actions"><span class="local-pill">● Datos locales</span><span id="currentUser"></span><button class="secondary" id="logout" type="button">Cerrar sesión</button></div></header>
+  <header class="topbar"><div class="breadcrumb">Espacio de trabajo <span>›</span> <strong id="breadcrumbCurrent">Documentos</strong></div><div class="top-actions"><span class="local-pill">● Datos centralizados</span><span id="currentUser"></span><button class="secondary" id="logout" type="button">Cerrar sesión</button></div></header>
   <section class="content">
     <div class="heading"><div><p class="eyebrow">PANEL DE CONTROL</p><h1 id="viewTitle">Mis documentos</h1><p class="subheading" id="viewSubtitle">Organiza y encuentra tus archivos en un solo lugar.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" id="exportZip">↓ Descargar consolidado ZIP</button><button class="primary" id="uploadTop">＋ Subir documento</button></div></div>
     <section class="metrics" aria-label="Estadísticas"><article class="metric"><span class="metric-icon blue">▤</span><div><small>Total de documentos</small><strong id="metricTotal">0</strong><span>Archivos activos</span></div></article><article class="metric"><span class="metric-icon orange">◷</span><div><small>Subidos esta semana</small><strong id="metricWeek">0</strong><span>Últimos 7 días</span></div></article><article class="metric"><span class="metric-icon purple">▣</span><div><small>Categorías en uso</small><strong id="metricCategories">0</strong><span>Organización activa</span></div></article><article class="metric"><span class="metric-icon mint">☆</span><div><small>Favoritos</small><strong id="metricFavorites">0</strong><span>Acceso rápido</span></div></article></section>
@@ -33,7 +33,7 @@
     <div class="table-scroll"><table><thead><tr><th>DOCUMENTO</th><th>CATEGORÍA / ESCUELA O ÁREA</th><th>FECHA</th><th>TAMAÑO</th><th>FAVORITO</th><th>ACCIONES</th></tr></thead><tbody id="fileTable"></tbody></table></div>
     <div id="emptyState" class="empty" hidden><div class="empty-art">▤</div><h3>Aún no hay documentos aquí</h3><p>Sube tu primer archivo o ajusta los filtros para ver resultados.</p><button class="secondary" id="uploadEmpty">Subir archivos</button></div>
     </section>
-    <footer>DocuPanel · Gestor documental <span>Almacenamiento privado de este navegador</span></footer>
+    <footer>DocuPanel · Gestor documental <span>Almacenamiento institucional centralizado</span></footer>
   </section>
 </main>
 </div>

@@ -5,7 +5,7 @@ function crc(bytes){let c=0xffffffff;for(const b of bytes)c=table[(c^b)&255]^(c>
 function header(n){const a=new Uint8Array(n),v=new DataView(a.buffer);return {a,w:(o,x)=>v.setUint16(o,x,true),d:(o,x)=>v.setUint32(o,x,true)};}
 function safe(s){return String(s).replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/^\.+|[. ]+$/g,'').slice(0,100)||'archivo';}
 function csv(s){let v=String(s??'');if(/^[\s]*[=+@-]|^[\t\r\n]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';}
-export async function exportZip(docs){
+export async function exportZip(docs,fetchOriginal){
  const active=docs.filter(d=>!d.deletedAt);
  if(!active.length)throw Error('No hay documentos activos para exportar.');
  if(active.length>=65535||active.reduce((n,d)=>n+d.size,0)>500*1024*1024)throw Error('El consolidado supera el límite de 500 MB de esta versión.');
@@ -18,9 +18,10 @@ export async function exportZip(docs){
   parts.push(l.a,name,blob);central.push(c.a,name);offset+=30+name.length+size;centralSize+=46+name.length;
  }
  for(const d of active){
-  if(!(d.file instanceof Blob))throw Error('No se encuentra el archivo original: '+d.name);
+  const original=fetchOriginal?await fetchOriginal(d):d.file;
+  if(!(original instanceof Blob))throw Error('No se encuentra el archivo original: '+d.name);
   const path='Documentos/'+safe(d.category)+'/'+(d.unit?safe(d.unit)+'/':(['Académico','Administrativo'].includes(d.category)?'Sin clasificar/':''))+safe(d.id)+'_'+safe(d.name);
-  await add(path,d.file);rows.push([d.id,d.name,d.category,d.unit||'',d.description,d.mime,d.size,new Date(d.createdAt).toISOString(),d.uploadedBy||'Sin registrar',path]);
+  await add(path,original);rows.push([d.id,d.name,d.category,d.unit||'',d.description,d.mime,d.size,new Date(d.createdAt).toISOString(),d.uploadedBy||'Sin registrar',path]);
  }
  await add('Consolidado.csv',new Blob(['\ufeff'+rows.map(r=>r.map(csv).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
  const end=header(22);end.d(0,0x06054b50);end.w(8,active.length+1);end.w(10,active.length+1);end.d(12,centralSize);end.d(16,offset);
