@@ -2,7 +2,8 @@
 declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
-if(!in_array($_SERVER['REMOTE_ADDR']??'', ['127.0.0.1','::1'],true)||!in_array($_SERVER['HTTP_HOST']??'', ['localhost','localhost:80'],true)){http_response_code(403);exit;}
+require __DIR__.'/lan_access.php';
+ docupanel_require_lan();
 session_start();
 if($_SERVER['REQUEST_METHOD']!=='POST'||!isset($_SESSION['upload_csrf'])||!hash_equals($_SESSION['upload_csrf'],(string)($_SERVER['HTTP_X_CSRF_TOKEN']??''))){http_response_code(403);exit;}
 try{

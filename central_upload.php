@@ -2,7 +2,8 @@
 declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
-if (!in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'],true) || !in_array($_SERVER['HTTP_HOST'] ?? '', ['localhost','localhost:80'],true)) {http_response_code(403);exit(json_encode(['error'=>'Integración de prueba: solo localhost']));}
+require __DIR__.'/lan_access.php';
+ docupanel_require_lan();
 session_start();
 try {
  require __DIR__.'/db.php';
