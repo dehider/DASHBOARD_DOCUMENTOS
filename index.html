@@ -4,7 +4,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101c35"><meta name="description" content="Gestor de documentos con carga, organización, búsqueda y descarga.">
 <title>DocuPanel · Gestor documental</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=20261201-visual2">
 <script type="module" src="app.js?v=20261201-3"></script>
 </head>
 <body><section id="loginScreen" style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#101c35"><form id="loginForm" style="width:100%;max-width:440px;background:white;padding:32px;border-radius:18px;color:#101c35"><h1>DocuPanel</h1><p>Acceso de docentes y funcionarios</p><label class="field">Nombre completo<input id="loginName" required maxlength="150" autocomplete="username"></label><label class="field">Contraseña<input id="loginPassword" type="password" required maxlength="150" autocomplete="off"></label><p>Escribe tu nombre completo en ambos campos.</p><button class="primary" type="submit">Ingresar</button><p id="loginError" role="alert"></p></form></section>
@@ -18,7 +18,7 @@
     <button class="nav-item" data-view="favorites">☆ <span>Favoritos</span></button>
     <button class="nav-item" data-view="trash">♻ <span>Papelera</span></button>
   </nav>
-  <a class="nav-item" href="internacionalizacion.php">◎ <span>Internacionalización</span></a><div class="sidebar-section categories-heading">CATEGORÍAS</div>
+  <a class="nav-item" href="internacionalizacion.php" aria-label="Internacionalización" title="Internacionalización">◎ <span>Internacionalización</span></a><div class="sidebar-section categories-heading">CATEGORÍAS</div>
   <nav id="categoryNav" aria-label="Categorías"></nav>
   <button id="newCategory" class="add-category">＋ Nueva categoría</button>
   <div class="side-bottom"><div class="storage-label"><span>Google Drive</span><span id="storageCount">0 archivos</span></div><div class="storage-track"><span id="storageBar"></span></div><p>Archivos en Drive y registros en MariaDB.</p></div>
