@@ -1,4 +1,4 @@
-import {exportZip} from './export-zip.js';
+import {exportZip} from './export-zip.js?v=20261201-2';
 // Local-first dashboard: persistent data lives in this browser's IndexedDB.
 const DB_NAME = 'docupanel_documents_v1';
 const DB_VERSION = 1;
