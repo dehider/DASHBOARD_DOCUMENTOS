@@ -102,35 +102,39 @@ function renderRow(doc){
   const category=el('td');category.append(el('span','tag',doc.category));if(doc.unit||units[doc.category]){const sub=el('div','',doc.unit||'Sin clasificar');sub.style.marginTop='8px';category.append(sub);}row.append(category);
   row.append(el('td','',dateLabel(doc.createdAt)));row.append(el('td','',formatSize(doc.size)));
   const favorite=el('td');
-  if(false)favorite.append(button(doc.favorite?'★':'☆',doc.favorite?'Quitar de favoritos':'Añadir a favoritos',async()=>{doc.favorite=!doc.favorite;await put('documents',doc);await refresh();},'favorite'+(doc.favorite?' is-favorite':'')));
+  if(!doc.deletedAt)favorite.append(button(doc.favorite?'★':'☆','Cambiar favorito',()=>manage(doc,'favorite',{favorite:!doc.favorite}),'favorite'+(doc.favorite?' is-favorite':'')));
   row.append(favorite);
-  const actions=el('td');const group=el('div','actions');
+  const actions=el('td'),group=el('div','actions');
   if(doc.deletedAt){
-    group.append(button('↶','Restaurar documento',async()=>{doc.deletedAt=null;await put('documents',doc);await refresh();toast('Documento restaurado');}));
-    group.append(button('✕','Eliminar definitivamente',async()=>{if(!confirm('¿Eliminar definitivamente este documento? Esta acción no se puede deshacer.'))return;await remove('documents',doc.id);await refresh();toast('Documento eliminado definitivamente');}));
+    group.append(button('↶','Restaurar',()=>manage(doc,'restore')));
+    group.append(button('✕','Retirar del gestor y enviar a papelera de Drive',()=>{if(confirm('¿Retirar definitivamente del gestor y enviar a la papelera de Drive?'))manage(doc,'purge');}));
   }else{
-    group.append(button('↓','Descargar archivo',()=>download(doc)));
-    group.append(button('✎','Editar categoría y descripción',()=>editDoc(doc)));
-    group.append(button('♻','Mover a papelera',async()=>{if(!confirm('¿Mover este documento a la papelera?'))return;doc.deletedAt=Date.now();await put('documents',doc);await refresh();toast('Documento movido a la papelera');}));
+    if(['application/pdf','image/png','image/jpeg','image/gif','image/webp'].includes(doc.mime))group.append(button('◉','Vista previa',()=>preview(doc)));
+    group.append(button('↓','Descargar archivo',()=>download(doc)),button('✎','Editar',()=>editDoc(doc)),button('♻','Mover a papelera',()=>{if(confirm('¿Mover a la papelera del gestor?'))manage(doc,'trash');}));
   }
-  group.replaceChildren();if(!doc.deletedAt)group.append(button('↓','Descargar archivo',()=>download(doc)));actions.append(group);row.append(actions);return row;
+  actions.append(group);row.append(actions);return row;
 }
+async function manage(doc,action,extra={}){
+ try{const r=await fetch('central_manage.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':centralConfig.csrf},body:JSON.stringify({id:doc.id,action,...extra})});const data=await r.json();if(!r.ok||!data.ok)throw Error(data.error||'Error de servidor');await refresh();toast('Operación completada');return true;}catch(e){toast(e.message);return false;}
+}
+async function preview(doc){
+ try{const blob=await fetchOriginal(doc);const url=URL.createObjectURL(new Blob([blob],{type:doc.mime}));const dialog=$('#previewDialog');$('#previewName').textContent=doc.name;const frame=$('#previewFrame');frame.src=url;dialog.addEventListener('close',()=>{frame.src='about:blank';URL.revokeObjectURL(url);},{once:true});dialog.showModal();}catch(e){toast(e.message);}
+}
+
 async function fetchOriginal(doc){const r=await fetch('central_download.php?id='+encodeURIComponent(doc.id),{headers:{'X-CSRF-Token':centralConfig.csrf},cache:'no-store'});if(!r.ok)throw Error('No se pudo descargar: '+doc.name);const blob=await r.blob();if(blob.size!==doc.size)throw Error('Tamaño incorrecto: '+doc.name);return blob;}
 async function download(doc){
  try{const url=URL.createObjectURL(await fetchOriginal(doc));
   const link=document.createElement('a');link.href=url;link.download=doc.name;document.body.append(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(e){toast(e.message);}
 }
-async function editDoc(doc){
-  const category=prompt('Categoría:\n'+categories.join(' | '),doc.category);
-  if(category===null)return;
-  if(!categories.includes(category.trim())){toast('Selecciona una categoría existente');return;}
-  const options=units[category.trim()]||[];let unit='';
-  if(options.length){const value=prompt('Escuela / Área: '+options.join(' | '),category.trim()===doc.category?(doc.unit||''):'');if(value===null)return;unit=options.find(x=>x.toLocaleUpperCase('es')===value.trim().toLocaleUpperCase('es'));if(!unit){toast('Selecciona una escuela o área válida');return;}}
-  const description=prompt('Descripción (opcional):',doc.description||'');
-  if(description===null)return;
-  doc.category=category.trim();doc.unit=unit;doc.description=description.trim().slice(0,180);
-  await put('documents',doc);await refresh();toast('Documento actualizado');
+function editDoc(doc){
+ const dialog=$('#editDialog'),cat=$('#editCategory'),unit=$('#editUnit');
+ $('#editName').value=doc.name;$('#editDescription').value=doc.description||'';
+ cat.replaceChildren(...centralConfig.categories.map(c=>new Option(c.name,c.id)));cat.value=centralConfig.categories.find(c=>c.name===doc.category).id;
+ function sync(){const options=centralConfig.units.filter(u=>String(u.category_id)===cat.value);unit.replaceChildren(new Option('Seleccionar…',''),...options.map(u=>new Option(u.name,u.id)));unit.required=!!options.length;$('#editUnitField').hidden=!options.length;unit.value=options.find(u=>u.name===doc.unit)?.id||'';}
+ cat.onchange=sync;sync();
+ $('#editForm').onsubmit=async e=>{e.preventDefault();const btn=$('#editSave');btn.disabled=true;try{if(await manage(doc,'edit',{name:$('#editName').value,description:$('#editDescription').value,category:cat.value,unit:unit.value}))dialog.close();}finally{btn.disabled=false;}};
+ dialog.showModal();
 }
 function prepareUpload(files){
   selectedFiles=Array.from(files||[]);
