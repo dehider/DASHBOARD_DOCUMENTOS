@@ -5,7 +5,9 @@ header('Cache-Control: no-store');
 require __DIR__.'/lan_access.php';
  docupanel_require_lan();
 session_start();
-if($_SERVER['REQUEST_METHOD']!=='POST'||!isset($_SESSION['upload_csrf'])||!hash_equals($_SESSION['upload_csrf'],(string)($_SERVER['HTTP_X_CSRF_TOKEN']??''))){http_response_code(403);exit;}
+if($_SERVER['REQUEST_METHOD']!=='POST'){http_response_code(405);header('Allow: POST');exit(json_encode(['error'=>'Método no permitido']));}
+if(!isset($_SESSION['upload_csrf'])||!hash_equals($_SESSION['upload_csrf'],(string)($_SERVER['HTTP_X_CSRF_TOKEN']??''))){http_response_code(403);exit(json_encode(['error'=>'La sesión del panel cambió. Actualiza la página e inténtalo nuevamente.','code'=>'csrf_invalid'],JSON_UNESCAPED_UNICODE));}
+session_write_close();
 try{
 require __DIR__.'/db.php';$db=docupanel_db();
 $in=json_decode(file_get_contents('php://input'),true,512,JSON_THROW_ON_ERROR);

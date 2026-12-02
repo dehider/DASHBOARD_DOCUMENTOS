@@ -115,7 +115,16 @@ function renderRow(doc){
   actions.append(group);row.append(actions);return row;
 }
 async function manage(doc,action,extra={}){
- try{const r=await fetch('central_manage.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':centralConfig.csrf},body:JSON.stringify({id:doc.id,action,...extra})});const data=await r.json();if(!r.ok||!data.ok)throw Error(data.error||'Error de servidor');await refresh();toast('Operación completada');return true;}catch(e){toast(e.message);return false;}
+ try{
+ const configResponse=await fetch('central_upload.php',{cache:'no-store',credentials:'same-origin'});
+ const config=await configResponse.json().catch(()=>null);
+ if(!configResponse.ok||!config?.csrf)throw Error(config?.error||'No se pudo renovar la sesión del panel (HTTP '+configResponse.status+').');
+ centralConfig.csrf=config.csrf;
+ const r=await fetch('central_manage.php',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':centralConfig.csrf},body:JSON.stringify({id:doc.id,action,...extra})});
+ const data=await r.json().catch(()=>null);
+ if(!r.ok||!data?.ok)throw Error(data?.error||(r.status===403?'Acceso rechazado. Actualiza la página y vuelve a iniciar sesión.':'El servidor no confirmó la operación (HTTP '+r.status+'). Revisa el listado antes de reintentar.'));
+ try{await refresh();toast('Operación completada');}catch(e){toast('Operación completada. Actualiza la página para ver el resultado.');}return true;
+ }catch(e){toast(e.message||'No se pudo completar la operación');return false;}
 }
 async function preview(doc){
  try{const blob=await fetchOriginal(doc);const url=URL.createObjectURL(new Blob([blob],{type:doc.mime}));const dialog=$('#previewDialog');$('#previewName').textContent=doc.name;const frame=$('#previewFrame');frame.src=url;dialog.addEventListener('close',()=>{frame.src='about:blank';URL.revokeObjectURL(url);},{once:true});dialog.showModal();}catch(e){toast(e.message);}
