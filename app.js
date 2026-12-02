@@ -220,7 +220,10 @@ async function init(){
   }
 }
 function normalizeName(s){return s.trim().replace(/\s+/g,' ').normalize('NFC');}
-async function enter(name){currentUser=name;sessionStorage.setItem('docupanel_user',name);$('#currentUser').textContent=name;$('#loginScreen').style.display='none';$('#dashboard').style.display='';if(!initialized){initialized=true;await init();}else await refresh();}
-$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();const name=normalizeName($('#loginName').value),pass=normalizeName($('#loginPassword').value);if(!name||name!==pass){$('#loginError').textContent='Los dos campos deben contener el mismo nombre.';return;}$('#loginPassword').value='';$('#loginError').textContent='';await enter(name);});
-$('#logout').addEventListener('click',()=>{sessionStorage.removeItem('docupanel_user');location.reload();});
+async function intSession(action,name=''){
+ const url='internacionalizacion_auth.php?api=1';const a=await fetch(url,{cache:'no-store'});if(!a.ok)throw Error('No se pudo acceder al servidor');const cfg=await a.json();const body=new URLSearchParams({csrf:cfg.csrf,auth_action:action,nombre:name});const b=await fetch(url,{method:'POST',body,cache:'no-store'});const result=await b.json();if(!b.ok||!result.ok)throw Error(result.error||'No se pudo identificar al usuario');return result;
+}
+async function enter(name){try{const u=await intSession('login',name);currentUser=u.nombre;sessionStorage.setItem('docupanel_user',currentUser);$('#currentUser').textContent=currentUser;$('#loginScreen').style.display='none';$('#dashboard').style.display='';if(!initialized){initialized=true;await init();}else await refresh();}catch(e){$('#loginError').textContent=e.message;}}
+$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();const name=normalizeName($('#loginName').value);if(!name)return;$('#loginError').textContent='';await enter(name);});
+$('#logout').addEventListener('click',async()=>{try{await intSession('logout');sessionStorage.removeItem('docupanel_user');location.reload();}catch(e){toast('No se pudo cerrar la sesión. Intenta nuevamente.');}});
 const savedUser=sessionStorage.getItem('docupanel_user');if(savedUser)enter(savedUser);
